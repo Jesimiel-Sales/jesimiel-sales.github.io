@@ -1,0 +1,14 @@
+// SHA-256, P-256 e JWT ES256 em JavaScript puro (o Code node não libera o módulo crypto).
+const K=[],H0=[];{const primo=n=>{for(let i=2;i*i<=n;i++)if(n%i===0)return false;return true},fr=x=>((x-Math.floor(x))*4294967296)|0;let n=2;while(K.length<64){if(primo(n)){if(H0.length<8)H0.push(fr(Math.sqrt(n)));K.push(fr(Math.cbrt(n)))}n++}}
+function sha256(b){const m=[...b],L=m.length*8;m.push(128);while(m.length%64!==56)m.push(0);for(let i=7;i>=0;i--)m.push(Math.floor(L/2**(8*i))&255);let h=[...H0];const rr=(x,n)=>x>>>n|x<<32-n;
+ for(let o=0;o<m.length;o+=64){const w=[];for(let i=0;i<16;i++)w.push(m[o+4*i]<<24|m[o+4*i+1]<<16|m[o+4*i+2]<<8|m[o+4*i+3]);for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w.push((w[i-16]+(rr(a,7)^rr(a,18)^a>>>3)+w[i-7]+(rr(c,17)^rr(c,19)^c>>>10))|0)}
+  let[a,B,c,d,e,f,g,x]=h;for(let i=0;i<64;i++){const t=(x+(rr(e,6)^rr(e,11)^rr(e,25))+(e&f^~e&g)+K[i]+w[i])|0,u=((rr(a,2)^rr(a,13)^rr(a,22))+(a&B^a&c^B&c))|0;x=g;g=f;f=e;e=(d+t)|0;d=c;c=B;B=a;a=(t+u)|0}h=[a,B,c,d,e,f,g,x].map((v,i)=>(v+h[i])|0)}
+ return h.flatMap(v=>[v>>>24&255,v>>>16&255,v>>>8&255,v&255])}
+const hex=b=>b.map(x=>x.toString(16).padStart(2,'0')).join(''),txt=s=>[...Buffer.from(s,'utf8')],hash=s=>hex(sha256(txt(s))),b64u=b=>Buffer.from(b).toString('base64').replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const PP=BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'),NN=BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),G=[BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'),BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+const mod=(a,m)=>((a%m)+m)%m,inv=(a,m)=>{let[r,s,x,y]=[mod(a,m),m,1n,0n];while(r){const q=s/r;[s,r]=[r,s-q*r];[y,x]=[x,y-q*x]}return mod(y,m)};
+const mais=(A,B)=>{if(!A)return B;if(!B)return A;let l;if(A[0]===B[0]){if(mod(A[1]+B[1],PP)===0n)return null;l=(3n*A[0]*A[0]-3n)*inv(2n*A[1],PP)}else l=(B[1]-A[1])*inv(B[0]-A[0],PP);l=mod(l,PP);const x=mod(l*l-A[0]-B[0],PP);return[x,mod(l*(A[0]-x)-A[1],PP)]};
+const vezes=(k,A)=>{let r=null;while(k){if(k&1n)r=mais(r,A);A=mais(A,A);k>>=1n}return r},b32=n=>n.toString(16).padStart(64,'0').match(/../g).map(x=>parseInt(x,16)),big=b=>BigInt('0x'+hex(b));
+const chavePublica=dHex=>{const[x,y]=vezes(BigInt('0x'+dHex),G);return b64u([4,...b32(x),...b32(y)])};
+function assinar(dHex,texto){const d=BigInt('0x'+dHex),h=sha256(txt(texto)),z=big(h);for(let i=0;;i++){const k=mod(big(sha256([...b32(d),...h,i])),NN);if(!k)continue;const r=mod(vezes(k,G)[0],NN),s=mod(inv(k,NN)*(z+r*d),NN);if(r&&s)return b64u([...b32(r),...b32(s)])}}
+const vapid=(dHex,origem,sub,agora)=>{const t=b64u(txt('{"typ":"JWT","alg":"ES256"}'))+'.'+b64u(txt(JSON.stringify({aud:origem,exp:agora+43200,sub})));return'vapid t='+t+'.'+assinar(dHex,t)+', k='+chavePublica(dHex)};
