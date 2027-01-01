@@ -1003,7 +1003,7 @@ function renderLista() {
   $('#resumo').textContent = (filtro && filtro.id ? filtro.t + ': ' : '') + arr.length + ' miniaturas · ' + modelos + ' modelos' +
     (S.buscaAprox ? ' · nenhuma com todas as palavras, mostrando as parecidas' : '') +
     (S.q && S.buscaAlts.length ? ' · buscando também: ' + S.buscaAlts.slice(0, 6).join(', ') : '');
-  if (!arr.length) { lista.innerHTML = '<div class="vazio">Nada encontrado.<br>Confira a palavra ou apague a busca.</div>'; renderDia(); return; }
+  if (!arr.length) { lista.innerHTML = '<div class="vazio">Nada encontrado.<br>Toque em + para cadastrar.</div>'; renderDia(); return; }
   let html = '', grupo = null;
   const porData = S.filtro === 'recentes';
   if (!porData) {
@@ -2682,7 +2682,7 @@ function renderProcura() {
     h += lista.length ? lista.map((x, i) => '<div class="pr-var"><span class="vn">' + esc(x.c || '·') + '</span><span class="tx">' + esc(traduzir(x.t) || x.t) +
       (traduzir(x.t) ? '<small>' + esc(x.t) + '</small>' : '') + '<small>anotado em ' + esc(fmtData(x.em)) + '</small></span>' +
       '<button class="estrela on" data-pr-tirar="' + i + '">Tirar</button></div>').join('')
-      : '<div class="vazio">A lista está vazia.</div>';
+      : '<div class="vazio">A lista está vazia.<br>Na aba "O que falta", toque em "Procurar" nas variações que deseja.</div>';
     $('#prConteudo').innerHTML = h; return;
   }
   const mods = S.mack || {}, tenho = variacoesQueTenho();
