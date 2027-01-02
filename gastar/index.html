@@ -12,10 +12,11 @@
 <section id="hoje">
  <header id="hero"><h1 id="ate">Posso gastar</h1><div class="big n" id="livre">...</div><p id="porDia"></p><details><summary>Ver a conta</summary><dl id="conta"></dl></details></header>
  <div id="prev" class="cx" hidden><div><h2 id="prevT"></h2><div class="big n" id="prevV"></div></div><div id="prevB" aria-hidden="true"></div><div id="prevL"></div><p id="prevS"></p></div>
+ <div id="lim" class="cx"><h2>Limite do dia a dia</h2><div id="limL"></div></div>
  <form id="fSim" class="cx"><h2>Cabe?</h2><div class="dois"><label>Valor<input id="v" inputmode="decimal" placeholder="350" autocomplete="off"></label><label>Como paga<select id="c"><option value="0">Débito ou Pix</option><option value="1">Cartão, à vista</option><option value="2">Cartão em 2x</option><option value="3">Cartão em 3x</option><option value="6">Cartão em 6x</option><option value="10">Cartão em 10x</option></select></label></div><div id="ver" aria-live="polite"></div></form>
 </section>
 <section id="meses" hidden><h2>Próximos meses</h2><div id="graf"></div><ul class="leg"><li class="s1">Fixos</li><li class="s2">Cartões</li><li class="s3">Dia a dia</li><li class="s4">Falta</li></ul>
- <div class="cx"><label for="hab" class="entre"><span>Dia a dia por mês</span><b id="habV" class="n"></b></label><input type="range" id="hab" min="0" step="50"><div id="habD" class="soft"></div>
+ <div class="cx"><fieldset><legend>Dia a dia por mês</legend><div class="chips" id="cen"><label><input type="radio" name="cen" value="plano" checked><span id="cenP"></span></label><label><input type="radio" name="cen" value="folga"><span id="cenF"></span></label></div></fieldset><div id="habD" class="soft"></div>
  <label class="op"><input type="checkbox" id="rep"><span id="repT"></span></label></div>
  <h2 id="ondeT">Onde foi o dinheiro</h2><div id="mes"></div><div id="onde"></div></section>
 <section id="lancar" hidden><h2>Lançar gasto</h2><form id="fL"><label class="val">Valor<input id="lv" inputmode="decimal" placeholder="0,00" autocomplete="off" required></label>
@@ -24,7 +25,8 @@
  <fieldset><legend>Categoria</legend><div class="chips" id="cats"></div></fieldset>
  <div class="dois"><label>O que foi<input id="ld" maxlength="60" placeholder="Opcional" autocomplete="off"></label><label>Data<input id="ldt" type="date" required></label></div><button>Lançar</button></form>
  <div id="listas"></div></section>
-<section id="ajustes" hidden><h2>Avisos no celular</h2><p class="soft">Todo dia às 7h40, só se houver motivo: valor livre caiu, fatura vence em até 3 dias ou assinatura nova.</p><button id="ligar">Ligar avisos</button><p id="avMsg" role="status"></p><ul id="avL"></ul>
+<section id="ajustes" hidden><h2>Limite do dia a dia</h2><form id="fLim" class="cx"><div class="dois"><label>Plano por mês<input id="lPlano" inputmode="decimal" autocomplete="off" required></label><label>Se precisar passar<input id="lFolga" inputmode="decimal" autocomplete="off" required></label></div><p id="limD" class="soft"></p><button>Salvar limites</button><p id="limMsg" role="status"></p></form>
+ <h2>Avisos no celular</h2><p class="soft">Todo dia às 7h40, só se houver motivo: valor livre caiu, fatura vence em até 3 dias ou assinatura nova.</p><button id="ligar">Ligar avisos</button><p id="avMsg" role="status"></p><ul id="avL"></ul>
  <h2>Dados</h2><p id="lido" class="soft"></p><button id="atual">Atualizar agora</button><button id="sair" class="q">Sair deste aparelho</button></section>
 </main>
 <nav aria-label="Seções"><a href="#hoje">Hoje</a><a href="#meses">Meses</a><a href="#lancar">Lançar</a><a href="#ajustes">Ajustes</a></nav></div>

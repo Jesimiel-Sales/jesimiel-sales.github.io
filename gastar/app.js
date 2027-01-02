@@ -5,7 +5,7 @@ const hojeISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMon
 const apelido=c=>bruto?.apelidos?.[c]||c;
 const hora=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const valor=s=>{const n=Number(s.replace(/[^\d,.]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return n>0&&n<1e6?Math.round(n*100)/100:0};
-let bruto=null,fila=[],pref={},calc=null,ocupado=false,rel=null;
+let bruto=null,fila=[],pref={},calc=null,ocupado=false,rel=null,cenario='plano';
 // Cada mudança é aplicada na hora no aparelho e entra na fila até o servidor confirmar.
 function aplicar(d,o){
  if(o.acao==='lancar')d.pend=[...d.pend.filter(p=>p.id!==o.gasto.id),o.gasto];
@@ -30,13 +30,13 @@ const faixa=t=>{$('faixa').textContent=t||'';$('faixa').hidden=!t};
 function desenhar(){
  $('entrar').hidden=true;$('app').hidden=false;
  if(!bruto){$('livre').textContent='...';$('porDia').textContent='Buscando seus números.';return}
- const d=fila.reduce(aplicar,{...bruto});d.hoje=hojeISO();const ym=d.hoje.slice(0,7),disp=d.disp.filter(x=>x.ym===ym).map(x=>x.nome),k=conciliar(d,d.pend),op={dispensados:disp,repasse:!!pref.repasse,habito:pref.habito};
- const r=analisar(k.dados,op);calc={r,d:k.dados};const g=r.agora;
+ const d=fila.reduce(aplicar,{...bruto});d.hoje=hojeISO();const ym=d.hoje.slice(0,7),disp=d.disp.filter(x=>x.ym===ym).map(x=>x.nome),k=conciliar(d,d.pend),op={dispensados:disp,repasse:!!pref.repasse,habito:pref.plano};
+ const r=analisar(k.dados,op),folga=Math.max(pref.folga||Math.ceil(Math.max(r.diario.media,r.diario.limite*1.1)/50)*50,r.diario.limite);calc={r,d:k.dados};const g=r.agora;
  faixa(!navigator.onLine?'Sem internet. Números de '+hora(bruto.quando)+'.':bruto.velho?'Bancos fora do ar. Saldos de '+hora(bruto.quando)+'.':fila.length?'Enviando alterações.':Date.now()-new Date(bruto.quando)>432e5?'Números de '+hora(bruto.quando)+'.':'');
  $('hero').className=g.livre>0?'ok':'';$('ate').textContent='Posso gastar até '+dm(g.ate);$('livre').textContent=R(Math.max(0,Math.floor(g.livre)));
  $('porDia').textContent=g.livre>0?R(Math.floor(g.livre/Math.max(1,g.dias)))+' por dia':'Faltam '+R(Math.ceil(-g.livre));
  $('conta').replaceChildren(...g.linhas.map(([a,b])=>{const x=el('div');x.append(el('dt','',a),el('dd','n',R(b,1)));return x}));
- previsto(r);meses(r);simular();
+ previsto(r);limites(r,folga);meses(cenario==='folga'?analisar(k.dados,{...op,habito:folga}):r,r.diario.limite,folga);simular();
  const m=r.mes;$('ondeT').textContent='Comprado em '+nomeMes(ym).toLowerCase();$('mes').replaceChildren(li('Até hoje, com cartão',R(m.saiu)));
  const mx=Math.max(...r.onde.map(o=>Math.max(o.v,o.media)),1);
  $('onde').replaceChildren(...(r.onde.length?[el('p','soft','Traço: média de 3 meses. Vermelho: acima dela.')]:[]),...r.onde.map(o=>{const b=el('div','b'+(o.v>o.media*1.1?' alto':'')),i=el('i');b.append(el('span','',apelido(o.nome)),el('b','n',R(o.v)));i.style.setProperty('--p',o.v/mx*100+'%');i.style.setProperty('--a',Math.min(99,o.media/mx*100)+'%');i.setAttribute('role','img');i.setAttribute('aria-label','Média '+R(o.media));b.append(i);return b}));
@@ -49,10 +49,22 @@ function previsto(r){
  $('prevB').replaceChildren(...partes.map(([,v,c])=>{const i=el('i',c);i.style.setProperty('--h',v/mx*100+'%');return i}),u);
  $('prevL').replaceChildren(...partes.map(([n,v,c])=>{const x=li(n,R(v));x.classList.add(c);return x}),li('Já pago',R(p.pago)),li('Ainda vai sair',R(Math.max(0,p.total-p.pago))));
  const falta=p.sobra<0;$('prevS').replaceChildren('Entram '+R(p.entrada)+'. ',el('b',falta?'neg':'pos',(falta?'Faltam ':'Sobram ')+R(Math.abs(p.sobra))+'.'))}
-function meses(r){
- const F=r.futuros,h=$('hab');if(document.activeElement!==h){h.max=Math.max(4000,Math.ceil(r.habito*1.6/100)*100);h.value=pref.habito??r.habito}
- $('habV').textContent=R(+h.value);const lim=Math.max(0,Math.floor(Math.min(...F.map(f=>f.limite))/50)*50);
- $('habD').textContent=F.length?(lim?'Até '+R(lim)+', nenhum mês falta.':'Falta mesmo sem gastar nada no dia a dia.')+' Ritmo da planilha: '+R(r.habito)+'.':'';
+// Acompanhamento: quanto já foi, quanto resta e quanto dá por dia. A marca azul é o plano; a barra inteira é o segundo limite.
+function limites(r,folga){
+ const linha=(nome,x,teto)=>{
+  const d=el('div','lt'+(x.gasto>x.limite?' alto':'')),resta=x.limite-x.gasto,a=el('p'),i=el('i'),b=el('p'),fim=teto||x.limite;
+  a.append(el('b','',nome),el('span','n',R(x.gasto)+' de '+R(x.limite)));i.style.setProperty('--p',Math.min(100,x.gasto/Math.max(1,fim)*100)+'%');
+  if(teto>x.limite){const u=el('u');u.style.setProperty('--a',x.limite/teto*100+'%');i.append(u)}
+  if(resta>=0)b.append(el('span','','Restam '+R(Math.floor(resta))),el('b','n',R(Math.floor(resta/Math.max(1,x.dias)))+' por dia'));
+  else b.append(el('span','neg','Passou '+R(-resta)),el('b','n'+(teto&&x.gasto>teto?' neg':''),!teto?'':x.gasto>teto?'Acima do segundo limite':'Restam '+R(Math.floor(teto-x.gasto))+' até '+R(teto)));
+  d.append(a,i,b);return d};
+ $('limL').replaceChildren(linha('Débito e Pix',r.diario,folga),...(r.cartao.limite?[linha('Cartão Itaú, até '+dm(r.cartao.fecha),r.cartao)]:[]));
+ if(!$('fLim').contains(document.activeElement)){$('lPlano').value=Math.round(r.diario.limite);$('lFolga').value=Math.round(folga)}
+ $('limD').textContent='Planilha: '+R(r.habito)+'. Sua média de 3 meses em débito e Pix: '+R(r.diario.media)+'.'}
+function meses(r,plano,folga){
+ const F=r.futuros;$('cenP').textContent='Plano: '+R(plano);$('cenF').textContent='Se passar: '+R(folga);
+ const lim=Math.max(0,Math.floor(Math.min(...F.map(f=>f.limite))/50)*50);
+ $('habD').textContent=F.length?lim?'Até '+R(lim)+', nenhum mês falta.':'Falta mesmo sem gastar nada no dia a dia.':'';
  $('repT').textContent='Contar com o repasse de '+R(r.repasse);$('rep').checked=!!pref.repasse;
  const topo=Math.max(...F.map(f=>Math.max(f.entrada,f.fixos+f.cartoes+f.habito)),1)*1.1;
  $('graf').replaceChildren(...F.map(f=>{
@@ -103,7 +115,10 @@ $('pedirCod').onclick=async()=>{const b=$('pedirCod');b.disabled=true;$('eMsg').
 $('fCod').onsubmit=async e=>{e.preventDefault();$('eMsg').textContent='Conferindo.';try{const{token}=await chamar('entrar',{codigo:$('cod').value.toUpperCase().replace(/[^A-Z0-9]/g,'')});await gravar('token',token);$('cod').value='';desenhar();carregar()}catch(e){$('eMsg').textContent=e.texto||'O servidor não respondeu. Tente de novo.'}};
 $('sair').onclick=async()=>{if(fila.length&&!confirm('Há '+fila.length+' alteração ainda não enviada. Sair apaga.'))return;try{const s=await rel?.pushManager?.getSubscription();if(s){await chamar('avisar',{endereco:s.endpoint,desligar:true}).catch(()=>{});await s.unsubscribe()}await chamar('sair')}catch{}await limpar();bruto=null;fila=[];location.hash='';login('Você saiu. Os dados foram apagados deste aparelho.')};
 $('atual').onclick=()=>carregar();$('fSim').onsubmit=e=>{e.preventDefault();$('v').blur()};$('v').oninput=$('c').onchange=simular;
-$('hab').oninput=()=>{pref.habito=+$('hab').value;desenhar()};$('hab').onchange=()=>{if(calc&&Math.abs(pref.habito-calc.r.habito)<50)delete pref.habito;gravar('pref',pref);desenhar()};$('rep').onchange=()=>{pref.repasse=$('rep').checked;gravar('pref',pref);desenhar()};
+$('cen').onchange=()=>{cenario=document.querySelector('[name=cen]:checked').value;desenhar()};
+$('fLim').onsubmit=async e=>{e.preventDefault();const a=valor($('lPlano').value),b=valor($('lFolga').value),m=$('limMsg');if(!a||!b||b<a){m.textContent='O segundo valor precisa ser igual ou maior que o plano.';return}
+ pref.plano=a;pref.folga=b;delete pref.habito;document.activeElement?.blur();desenhar();await gravar('pref',pref);m.textContent='Limites salvos.'};
+$('rep').onchange=()=>{pref.repasse=$('rep').checked;gravar('pref',pref);desenhar()};
 for(let i=1;i<=12;i++){const o=el('option','',i===1?'À vista':i+'x');o.value=i;$('lp').append(o)}
 $('meio').onchange=()=>{const c=document.querySelector('[name=meio]:checked').value;$('lpc').hidden=c==='conta'};
 $('fL').onsubmit=e=>{e.preventDefault();const v=valor($('lv').value),c=document.querySelector('[name=cat]:checked'),meio=document.querySelector('[name=meio]:checked').value;if(!v){$('lv').focus();return}

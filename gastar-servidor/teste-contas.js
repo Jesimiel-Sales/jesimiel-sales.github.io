@@ -28,6 +28,9 @@ as.equal(com('-0,30').mes.pendente,69.7);as.equal(com('-0,30').previsto.fixos,10
 // compra no débito não aumenta o previsto até passar do ritmo; cartão só pesa na fatura
 const deb=v=>C.analisar(C.conciliar(base,[{...p,valor:v}]).dados,op).previsto;as.equal(deb(90).total,1930);as.equal(deb(90).pago,1140);as.equal(deb(900).dia,900);
 as.equal(C.analisar(C.conciliar(base,[{...p,valor:900,meio:'itau'}]).dados,op).previsto.total,1930);
+// acompanhamento do limite: fixo não entra, média só de débito e Pix, cartão pelo ciclo aberto
+const q=C.analisar({...C.conciliar(base,[p]).dados,lanc:[...C.conciliar(base,[p]).dados.lanc,L('d','2026-12-05','Itaú conta','-300','Mercado','Variável'),L('c','2026-12-05','Itaú cartão','-500','Mercado','Variável')]},op);
+as.deepEqual(q.diario,{gasto:90,limite:800,media:100,dias:22});as.deepEqual(q.cartao,{gasto:300,limite:1000,fecha:'2027-02-01',dias:23});
 // fatura C6 em aberto fica só no mês em que vence
 as.equal(C.analisar({...base,hoje:'2027-01-02'},op).futuros[0].cartoes,1000+150+10);
 console.log('ok');
