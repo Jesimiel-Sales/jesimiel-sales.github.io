@@ -37,11 +37,19 @@ function desenhar(){
  $('hero').className=g.livre>0?'ok':'';$('ate').textContent='Posso gastar até '+dm(g.ate);$('livre').textContent=R(Math.max(0,Math.floor(g.livre)));
  $('porDia').textContent=g.livre>0?R(Math.floor(g.livre/Math.max(1,g.dias)))+' por dia':'Faltam '+R(Math.ceil(-g.livre));
  $('conta').replaceChildren(...g.linhas.map(([a,b])=>{const x=el('div');x.append(el('dt','',a),el('dd','n',R(b,1)));return x}));
- meses(r);simular();
- const m=r.mes;$('ondeT').textContent=nomeMes(ym);$('mes').replaceChildren(li('Entrou',R(m.entrou)),li('Saiu',R(-m.saiu)),...(m.pendente?[li('Fixos a pagar',R(-m.pendente))]:[]),li('Resultado',R(m.resultado),m.resultado<0?'neg':'pos'));
+ previsto(r);meses(r);simular();
+ const m=r.mes;$('ondeT').textContent='Comprado em '+nomeMes(ym).toLowerCase();$('mes').replaceChildren(li('Até hoje, com cartão',R(m.saiu)));
  const mx=Math.max(...r.onde.map(o=>Math.max(o.v,o.media)),1);
  $('onde').replaceChildren(...(r.onde.length?[el('p','soft','Traço: média de 3 meses. Vermelho: acima dela.')]:[]),...r.onde.map(o=>{const b=el('div','b'+(o.v>o.media*1.1?' alto':'')),i=el('i');b.append(el('span','',apelido(o.nome)),el('b','n',R(o.v)));i.style.setProperty('--p',o.v/mx*100+'%');i.style.setProperty('--a',Math.min(99,o.media/mx*100)+'%');i.setAttribute('role','img');i.setAttribute('aria-label','Média '+R(o.media));b.append(i);return b}));
  listas(d,k,r,disp);$('lido').textContent='Saldos lidos em '+hora(bruto.quando)+'. Último lançamento do banco: '+dm(r.ultimo)+'. A conta PJ não entra.'}
+function previsto(r){
+ const p=r.previsto;$('prev').hidden=!p;if(!p)return;
+ const mx=Math.max(p.total,p.entrada,1),partes=[['Fixos',p.fixos,'s1'],['Cartões',p.cartoes,'s2'],['Dia a dia',p.dia,'s3']];
+ $('prevT').textContent='Gasto previsto em '+nomeMes(r.ym).toLowerCase();$('prevV').textContent=R(p.total);
+ const u=el('u');u.style.setProperty('--b','min('+p.entrada/mx*100+'%,100% - 3px)');
+ $('prevB').replaceChildren(...partes.map(([,v,c])=>{const i=el('i',c);i.style.setProperty('--h',v/mx*100+'%');return i}),u);
+ $('prevL').replaceChildren(...partes.map(([n,v,c])=>{const x=li(n,R(v));x.classList.add(c);return x}),li('Já pago',R(p.pago)),li('Ainda vai sair',R(Math.max(0,p.total-p.pago))));
+ const falta=p.sobra<0;$('prevS').replaceChildren('Entram '+R(p.entrada)+'. ',el('b',falta?'neg':'pos',(falta?'Faltam ':'Sobram ')+R(Math.abs(p.sobra))+'.'))}
 function meses(r){
  const F=r.futuros,h=$('hab');if(document.activeElement!==h){h.max=Math.max(4000,Math.ceil(r.habito*1.6/100)*100);h.value=pref.habito??r.habito}
  $('habV').textContent=R(+h.value);const lim=Math.max(0,Math.floor(Math.min(...F.map(f=>f.limite))/50)*50);
@@ -55,8 +63,8 @@ function meses(r){
   const x=el('i',neg?'f4':'f5');x.style.setProperty('--h',(neg?falta:Math.max(0,f.sobra))/topo*100+'%');col.append(x);
   const u=el('u');u.style.setProperty('--b',f.entrada/topo*100+'%');col.append(u);
   const t=el('span');t.append(el('span','rot',neg?'Falta':'Sobra'),el('span','big n '+(neg?'neg':'pos'),R(Math.abs(f.sobra)).replace('R$ ','')));
-  b.append(el('span','nome',nomeMes(f.ym)),col,t);b.setAttribute('aria-label',nomeMes(f.ym)+': '+(neg?'falta ':'sobra ')+R(Math.abs(f.sobra))+'. Ver detalhes');
-  b.onclick=()=>abrir(nomeMes(f.ym),'',[li('Entra',R(f.entrada)),li('Fixos',R(-f.fixos)),li('Cartões'+(f.aberta?' (fatura aberta)':''),R(-f.cartoes)),li('Dia a dia',R(-f.habito)),li(neg?'Falta':'Sobra',R(Math.abs(f.sobra)),neg?'neg':'pos')]);return b}));
+  t.append(el('span','tot n','Gasto '+R(f.total).replace('R$ ','')));b.append(el('span','nome',nomeMes(f.ym)),col,t);b.setAttribute('aria-label',nomeMes(f.ym)+': gasto previsto '+R(f.total)+', '+(neg?'falta ':'sobra ')+R(Math.abs(f.sobra))+'. Ver detalhes');
+  b.onclick=()=>abrir(nomeMes(f.ym),'',[li('Entra',R(f.entrada)),li('Fixos',R(-f.fixos)),li('Cartões',R(-f.cartoes)),li('Dia a dia',R(-f.habito)),li('Gasto previsto',R(f.total)),li(neg?'Falta':'Sobra',R(Math.abs(f.sobra)),neg?'neg':'pos')]);return b}));
  if(!F.length)$('graf').replaceChildren(el('p','','A aba Projeção da planilha não tem meses à frente.'))}
 function simular(){
  const v=valor($('v').value),o=$('ver');if(!v||!calc){o.replaceChildren();return}

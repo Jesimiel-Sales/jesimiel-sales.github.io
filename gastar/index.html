@@ -11,12 +11,13 @@
 <main>
 <section id="hoje">
  <header id="hero"><h1 id="ate">Posso gastar</h1><div class="big n" id="livre">...</div><p id="porDia"></p><details><summary>Ver a conta</summary><dl id="conta"></dl></details></header>
+ <div id="prev" class="cx" hidden><div><h2 id="prevT"></h2><div class="big n" id="prevV"></div></div><div id="prevB" aria-hidden="true"></div><div id="prevL"></div><p id="prevS"></p></div>
  <form id="fSim" class="cx"><h2>Cabe?</h2><div class="dois"><label>Valor<input id="v" inputmode="decimal" placeholder="350" autocomplete="off"></label><label>Como paga<select id="c"><option value="0">Débito ou Pix</option><option value="1">Cartão, à vista</option><option value="2">Cartão em 2x</option><option value="3">Cartão em 3x</option><option value="6">Cartão em 6x</option><option value="10">Cartão em 10x</option></select></label></div><div id="ver" aria-live="polite"></div></form>
 </section>
 <section id="meses" hidden><h2>Próximos meses</h2><div id="graf"></div><ul class="leg"><li class="s1">Fixos</li><li class="s2">Cartões</li><li class="s3">Dia a dia</li><li class="s4">Falta</li></ul>
  <div class="cx"><label for="hab" class="entre"><span>Dia a dia por mês</span><b id="habV" class="n"></b></label><input type="range" id="hab" min="0" step="50"><div id="habD" class="soft"></div>
  <label class="op"><input type="checkbox" id="rep"><span id="repT"></span></label></div>
- <h2 id="ondeT">Este mês</h2><div id="mes"></div><div id="onde"></div></section>
+ <h2 id="ondeT">Onde foi o dinheiro</h2><div id="mes"></div><div id="onde"></div></section>
 <section id="lancar" hidden><h2>Lançar gasto</h2><form id="fL"><label class="val">Valor<input id="lv" inputmode="decimal" placeholder="0,00" autocomplete="off" required></label>
  <fieldset><legend>Pagou com</legend><div class="chips" id="meio"><label><input type="radio" name="meio" value="conta" checked><span>Débito ou Pix</span></label><label><input type="radio" name="meio" value="itau"><span>Cartão Itaú</span></label><label><input type="radio" name="meio" value="c6"><span>Cartão C6</span></label></div></fieldset>
  <label id="lpc" hidden>Parcelas<select id="lp"></select></label>

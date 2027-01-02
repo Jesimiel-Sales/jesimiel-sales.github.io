@@ -28,7 +28,7 @@ function conciliar(d,pend){
   if(k>0){usados.add(k);casados.push({p,id:d.lanc[k][c.id],categoria:d.lanc[k][c.categoria]});continue}
   if(entre(p.data,d.hoje)>ESPERA){perdidos.push(p);continue}
   espera.push(p);
-  const r=d.lanc[0].map(()=>'');Object.assign(r,{[c.id]:'app:'+p.id,[c.data]:p.data,[c.mes]:p.data.slice(0,7),[c.conta]:'App',[c.descricao]:p.descricao||p.categoria,[c.valor]:-parc,[c.categoria]:p.categoria,[c.grupo]:p.grupo});lanc.push(r);
+  const r=d.lanc[0].map(()=>'');Object.assign(r,{[c.id]:'app:'+p.id,[c.data]:p.data,[c.mes]:p.data.slice(0,7),[c.conta]:p.meio==='conta'?'App conta':'App cartão',[c.descricao]:p.descricao||p.categoria,[c.valor]:-parc,[c.categoria]:p.categoria,[c.grupo]:p.grupo});lanc.push(r);
   if(p.meio==='itau'){
    const t=d.itau.findIndex((t,i)=>!usadosT.has(i)&&t.type!=='CREDIT'&&igual(t.amount)&&perto(p.data,t.date.slice(0,10)));
    if(t>=0)usadosT.add(t);else for(let i=0;i<n;i++){const m=somaMes(p.data.slice(0,7),i);itau.push({date:m+'-'+String(Math.min(+p.data.slice(8),diasNoMes(m))).padStart(2,'0'),description:'App',amount:parc,type:'DEBIT'})}
@@ -40,9 +40,12 @@ function conciliar(d,pend){
 function analisar(d,op){
  const hoje=d.hoje,ym=hoje.slice(0,7),cab=d.lanc[0],R=d.lanc.slice(1).map(r=>Object.fromEntries(cab.map((c,i)=>[c,r[i]??'']))).map(r=>({...r,v:num(r.valor),g:normaliza(r.grupo),c:normaliza(r.categoria),mes:r.data.slice(0,7)}));
  const P=lerProjecao(d.proj),doMes=R.filter(r=>r.mes===ym&&r.data<=hoje),colFixo=P.meses[ym]?ym:Object.keys(P.meses).sort()[0],habito=op.habito??P.habito;
- const pendentes=P.fixos.map(f=>{const nome=String(f[0]),k=normaliza(nome.split('(')[0]).trim(),re=new RegExp('\\b'+k.replace(/[^a-z0-9 ]/g,'')+'\\b');
-  return{nome,valor:num(f[P.meses[colFixo]]),pago:-doMes.filter(r=>re.test(r.c)&&!/repasse/.test(r.c)).reduce((s,r)=>s+r.v,0)}}).filter(f=>f.valor>0&&f.pago<=0&&!op.dispensados.includes(f.nome));
- const pendente=pendentes.reduce((s,p)=>s+p.valor,0);
+ const ehFixo=[];
+ // Pagamento parcial (ou um Pix de teste) não quita o fixo: só dá por pago com 90% do valor. Falta o resto.
+ const fixos=P.fixos.map(f=>{const nome=String(f[0]),k=normaliza(nome.split('(')[0]).trim(),re=new RegExp('\\b'+k.replace(/[^a-z0-9 ]/g,'')+'\\b');ehFixo.push(re);
+  const total=num(f[P.meses[colFixo]]),pago=Math.max(0,-doMes.filter(r=>re.test(r.c)&&!/repasse/.test(r.c)).reduce((s,r)=>s+r.v,0)),quitado=op.dispensados.includes(nome)||pago>=total*.9;
+  return{nome,total:quitado&&pago?pago:total,valor:quitado?0:total-pago}}).filter(f=>f.total>0);
+ const pendentes=fixos.filter(f=>f.valor>0),pendente=pendentes.reduce((s,p)=>s+p.valor,0);
  const soma=f=>doMes.filter(f).reduce((s,r)=>s+r.v,0),receita=soma(r=>r.g==='receita'),entrou=receita||(P.meses[ym]?P.val(/^retirada pj/,ym):0);
  const saiu=-soma(r=>!FORA.test(r.g)),resultado=entrou-saiu-pendente;
  // próxima retirada: o dia mais tarde das últimas três, para não contar com dinheiro antes da hora
@@ -56,13 +59,22 @@ function analisar(d,op){
   if(vc>=hoje&&c6&&c6.balance>0&&!faturas.some(f=>f.banco==='C6')){faturas.push({banco:'C6',vence:vc,valor:c6.balance});if(vc<ate){linhas.push(['Fatura C6, vence '+dm(vc),-c6.balance]);livre-=c6.balance}}
  }
  if(pendente){linhas.push(['Fixos a pagar em '+nomeMes(ym).toLowerCase(),-pendente]);livre-=pendente}
+ // Gasto previsto do mês: o que sai da conta. Compra no cartão entra pela fatura, no mês em que ela vence.
+ const c6Pago=R.some(r=>/c6.*cart/.test(normaliza(r.conta))&&r.v>0&&/pagamento de fatura/.test(r.c)&&r.data>=somaMes(ym,-1)+'-25'&&r.data<=hoje)||hoje>ym+'-0'+VENCE_C6,c6Mes=P.val(/^fatura c6/,ym)||(c6Pago||!c6?0:c6.balance);
+ let previsto=null;
+ if(P.meses[ym]){
+  const fi=faturaItau(d.itau,ym),itau=hoje<=ym+'-0'+FECHA?Math.max(fi,P.teto):fi||P.val(/^fatura itau/,ym),outros=P.noCartao.reduce((s,f)=>s+num(f[P.meses[ym]]),0);
+  const gasto=-doMes.filter(r=>r.v<0&&!/cart/.test(normaliza(r.conta))&&!FORA.test(r.g)&&r.g!=='reembolso'&&!ehFixo.some(re=>re.test(r.c))).reduce((s,r)=>s+r.v,0);
+  const fixo=fixos.reduce((s,f)=>s+f.total,0),cartoes=itau+c6Mes+outros,dia=Math.max(habito,gasto),total=fixo+cartoes+dia,entrada=Math.max(receita,P.val(/^retirada pj/,ym))+(op.repasse?P.repasse:0);
+  previsto={total,fixos:fixo,cartoes,dia,entrada,sobra:entrada-total,pago:fixo-pendente+(faturaPaga(d.itau,ym)?itau:0)+(c6Pago?c6Mes:0)+gasto};
+ }
  const futuros=Object.keys(P.meses).sort().filter(m=>m>ym).slice(0,3).map((m,i)=>{
-  const aberta=hoje>=somaMes(m,-1)+'-0'+(FECHA+1),ja=faturaItau(d.itau,m),itau=aberta?ja:Math.max(ja,P.teto);
-  const cC6=i===0&&m===somaMes(ym,1)&&c6?c6.balance:P.val(/^fatura c6/,m),cartoes=itau+cC6+P.noCartao.reduce((s,f)=>s+num(f[P.meses[m]]),0),fixos=P.fixos.reduce((s,f)=>s+num(f[P.meses[m]]),0);
-  const entrada=P.val(/^retirada pj/,m)+(op.repasse?P.repasse:0),limite=entrada-fixos-cartoes;return{ym:m,entrada,fixos,cartoes,aberta,limite,habito,sobra:limite-habito,dias:diasNoMes(m)}});
+  const aberta=hoje>=somaMes(m,-1)+'-0'+(FECHA+1),ja=faturaItau(d.itau,m),itau=Math.max(ja,P.teto);
+  const cC6=Math.max(P.val(/^fatura c6/,m),i===0&&m===somaMes(ym,1)&&c6?c6.balance-(c6Pago?0:c6Mes):0),cartoes=itau+cC6+P.noCartao.reduce((s,f)=>s+num(f[P.meses[m]]),0),fixos=P.fixos.reduce((s,f)=>s+num(f[P.meses[m]]),0);
+  const entrada=P.val(/^retirada pj/,m)+(op.repasse?P.repasse:0),limite=entrada-fixos-cartoes;return{ym:m,entrada,fixos,cartoes,total:fixos+cartoes+habito,aberta,limite,habito,sobra:limite-habito,dias:diasNoMes(m)}});
  const ant=[1,2,3].map(n=>somaMes(ym,-n)),cat={};R.filter(r=>!FORA.test(r.g)&&r.g!=='reembolso').forEach(r=>{const o=cat[r.categoria]??={nome:r.categoria==='Revisar'?'Sem classificação':r.categoria,v:0,media:0};if(r.mes===ym&&r.data<=hoje)o.v-=r.v;else if(ant.includes(r.mes))o.media-=r.v/3});
  const onde=Object.values(cat).filter(o=>o.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
- return{ym,agora:{livre,ate,dias:entre(hoje,ate),linhas},faturas,mes:{entrou,saiu,pendentes,pendente,resultado},futuros,onde,repasse:P.repasse,habito:P.habito,ultimo:R.map(r=>r.data).filter(x=>x<=hoje).sort().pop()};
+ return{ym,agora:{livre,ate,dias:entre(hoje,ate),linhas},faturas,mes:{entrou,saiu,pendentes,pendente,resultado},previsto,futuros,onde,repasse:P.repasse,habito:P.habito,ultimo:R.map(r=>r.data).filter(x=>x<=hoje).sort().pop()};
 }
 function simularCompra(r,d,v,n){
  const linhas=[];let fora=0;
