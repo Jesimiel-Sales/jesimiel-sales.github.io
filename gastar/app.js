@@ -23,8 +23,7 @@ async function carregar(){
  if(!navigator.onLine){desenhar();return false}
  $('atual').disabled=true;
  try{await enviar();if(fila.length)throw{rede:true};
-  const n=await chamar('dados');if(!n.contas){if(!bruto?.contas)throw{texto:'Os bancos não responderam. Tente de novo em instantes.'};n.contas=bruto.contas;n.itau=bruto.itau;n.quando=bruto.quando;n.velho=true}
-  bruto=n;await gravar('dados',n);desenhar();return true}
+  bruto=await buscar(bruto);desenhar();return true}
  catch(e){if(e.status===401){login();return false}if(!e.rede&&!e.texto)console.error(e);desenhar();faixa(e.texto||'Sem resposta do servidor.'+(bruto?' Números de '+hora(bruto.quando)+'.':''));return false}
  finally{$('atual').disabled=false}}
 const faixa=t=>{$('faixa').textContent=t||'';$('faixa').hidden=!t};
@@ -112,9 +111,13 @@ $('fL').onsubmit=e=>{e.preventDefault();const v=valor($('lv').value),c=document.
  $('fL').reset();$('lpc').hidden=true;$('ldt').value=hojeISO();location.hash='hoje'};
 $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 addEventListener('hashchange',aba);addEventListener('online',carregar);addEventListener('offline',()=>desenhar());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&bruto&&Date.now()-new Date(bruto.quando)>6e5)carregar()});
+// Voltou para a tela: redesenha (o dia pode ter virado) e busca se passou de 10 minutos. Aberto direto, confere de hora em hora.
+const renovar=ms=>{if(document.hidden||!bruto||$('app').hidden)return;if(Date.now()-new Date(bruto.quando)>ms)carregar();else desenhar()};
+document.addEventListener('visibilitychange',()=>renovar(6e5));setInterval(()=>renovar(36e5),6e5);
+// Busca diária com o app fechado. O Android escolhe a hora e só permite com o app instalado.
+const diaria=async r=>{try{if((await navigator.permissions.query({name:'periodic-background-sync'})).state==='granted')await r.periodicSync.register('numeros',{minInterval:432e5})}catch{}};
 (async()=>{$('ldt').value=hojeISO();$('ldt').max=hojeISO();aba();
- if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{rel=r;if(!$('ajustes').hidden)mostrarAvisos()}).catch(()=>{});
+ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{rel=r;diaria(r);if(!$('ajustes').hidden)mostrarAvisos()}).catch(()=>{});
  navigator.storage?.persist?.();
  let t;[t,bruto,fila,pref]=await Promise.all([ler('token'),ler('dados'),ler('fila'),ler('pref')]);bruto??=null;fila??=[];pref??={};
  if(!t)return login();desenhar();carregar()})();
