@@ -11,8 +11,10 @@ function lerProjecao(v){
  const i=v.findIndex(r=>normaliza(r[0])==='item'),cab=v[i]||[],meses={};
  cab.forEach((c,k)=>{const m=/^([a-z]{3})\/(\d{2})$/.exec(normaliza(c));if(m)meses['20'+m[2]+'-'+String(CURTO.indexOf(m[1])+1).padStart(2,'0')]=k});
  const linha=re=>v.slice(i+1).find(r=>re.test(normaliza(r[0])))||[],topo=re=>num((v.slice(0,i).find(r=>re.test(normaliza(r[0])))||[])[1]);
- const pos=(re,de)=>v.findIndex((r,k)=>k>de&&re.test(normaliza(r[0]))),a=pos(/^fixos/,i),b=pos(/^cartoes/,a),c=pos(/^dia a dia/,b);
- return{meses,val:(re,ym)=>num(linha(re)[meses[ym]]),fixos:v.slice(a+1,b).filter(r=>r[0]),noCartao:v.slice(b+1,c).filter(r=>r[0]&&!/^fatura/.test(normaliza(r[0]))),teto:topo(/^teto do cartao/),habito:topo(/^debito e pix/),repasse:topo(/^repasse/)};
+ const pos=(re,de)=>v.findIndex((r,k)=>k>de&&re.test(normaliza(r[0]))),a=pos(/^fixos/,i),b=pos(/^cartoes/,a),c=pos(/^dia a dia/,b),e=pos(/^entradas/,i);
+ // Entradas do mês: retirada da PJ e extras (FGTS, 13º). O repasse fica de fora porque é opcional no app.
+ const extras=e>0&&e<a?v.slice(e+1,a).filter(r=>r[0]&&!/^(retirada pj|repasse|total)/.test(normaliza(r[0]))):[];
+ return{meses,entrada:ym=>num(linha(/^retirada pj/)[meses[ym]])+extras.reduce((s,r)=>s+num(r[meses[ym]]),0),val:(re,ym)=>num(linha(re)[meses[ym]]),fixos:v.slice(a+1,b).filter(r=>r[0]),noCartao:v.slice(b+1,c).filter(r=>r[0]&&!/^fatura/.test(normaliza(r[0]))),teto:topo(/^teto do cartao/),habito:topo(/^debito e pix/),repasse:topo(/^repasse/),folga:topo(/^segundo limite/)};
 }
 function faturaItau(T,ym){const de=somaMes(ym,-1)+'-0'+(FECHA+1),ate=ym+'-0'+FECHA;return T.filter(t=>{const d=t.date.slice(0,10);return d>=de&&d<=ate&&!/pagamento/i.test(t.description)}).reduce((s,t)=>s+(t.type==='CREDIT'?-Math.abs(t.amount):Math.abs(t.amount)),0)}
 function faturaPaga(T,ym){return T.some(t=>t.type==='CREDIT'&&/pagamento/i.test(t.description)&&t.date.slice(0,10)>ym+'-0'+FECHA&&t.date.slice(0,10)<=ym+'-28')}
@@ -65,20 +67,24 @@ function analisar(d,op){
  const noDebito=r=>r.v<0&&!/cart/.test(normaliza(r.conta))&&!FORA.test(r.g)&&r.g!=='reembolso'&&!ehFixo.some(re=>re.test(r.c)),gasto=-doMes.filter(noDebito).reduce((s,r)=>s+r.v,0)||0;
  const tres=[1,2,3].map(n=>somaMes(ym,-n)),media=-R.filter(r=>tres.includes(r.mes)&&noDebito(r)).reduce((s,r)=>s+r.v,0)/3;
  const mc=+hoje.slice(8)>FECHA?somaMes(ym,1):ym,fecha=mc+'-0'+FECHA;
- const diario={gasto,limite:habito,media,dias:diasNoMes(ym)-+hoje.slice(8)+1},cartao={gasto:Math.max(0,faturaItau(d.itau,mc)),limite:P.teto,fecha,dias:entre(hoje,fecha)+1};
+ const diario={gasto,limite:habito,media,dias:diasNoMes(ym)-+hoje.slice(8)+1},cartao={gasto:Math.max(0,faturaItau(d.itau,mc)),limite:P.teto,fecha,dias:entre(hoje,fecha)+1,comprometido:0};
+ // Já tem dono no cartão: próximas parcelas e assinaturas do ciclo passado que ainda não caíram neste.
+ const ciclo=(x,m)=>x>=somaMes(m,-1)+'-0'+(FECHA+1)&&x<=m+'-0'+FECHA,ma=somaMes(mc,-1),parc=m=>d.itau.reduce((s,t)=>{const k=/(\d{2})\/(\d{2})$/.exec(t.description.trim());return k&&t.type!=='CREDIT'&&ciclo(t.date.slice(0,10),m)&&(m===mc?+k[1]>1:+k[1]<+k[2])&&+k[2]<=24?s+Math.abs(t.amount):s},0);
+ const assin=m=>-R.filter(r=>r.g==='assinaturas'&&r.v<0&&/ita.*cart/.test(normaliza(r.conta))&&ciclo(r.data,m)).reduce((s,r)=>s+r.v,0);
+ cartao.comprometido=Math.max(0,parc(ma)-parc(mc))+Math.max(0,assin(ma)-assin(mc));
  let previsto=null;
  if(P.meses[ym]){
   const fi=faturaItau(d.itau,ym),itau=hoje<=ym+'-0'+FECHA?Math.max(fi,P.teto):fi||P.val(/^fatura itau/,ym),outros=P.noCartao.reduce((s,f)=>s+num(f[P.meses[ym]]),0);
-  const fixo=fixos.reduce((s,f)=>s+f.total,0),cartoes=itau+c6Mes+outros,dia=Math.max(habito,gasto),total=fixo+cartoes+dia,entrada=Math.max(receita,P.val(/^retirada pj/,ym))+(op.repasse?P.repasse:0);
+  const fixo=fixos.reduce((s,f)=>s+f.total,0),cartoes=itau+c6Mes+outros,dia=Math.max(habito,gasto),total=fixo+cartoes+dia,entrada=Math.max(receita,P.entrada(ym))+(op.repasse?P.repasse:0);
   previsto={total,fixos:fixo,cartoes,dia,entrada,sobra:entrada-total,pago:fixo-pendente+(faturaPaga(d.itau,ym)?itau:0)+(c6Pago?c6Mes:0)+gasto};
  }
  const futuros=Object.keys(P.meses).sort().filter(m=>m>ym).slice(0,3).map((m,i)=>{
   const aberta=hoje>=somaMes(m,-1)+'-0'+(FECHA+1),ja=faturaItau(d.itau,m),itau=Math.max(ja,P.teto);
   const cC6=Math.max(P.val(/^fatura c6/,m),i===0&&m===somaMes(ym,1)&&c6?c6.balance-(c6Pago?0:c6Mes):0),cartoes=itau+cC6+P.noCartao.reduce((s,f)=>s+num(f[P.meses[m]]),0),fixos=P.fixos.reduce((s,f)=>s+num(f[P.meses[m]]),0);
-  const entrada=P.val(/^retirada pj/,m)+(op.repasse?P.repasse:0),limite=entrada-fixos-cartoes;return{ym:m,entrada,fixos,cartoes,total:fixos+cartoes+habito,aberta,limite,habito,sobra:limite-habito,dias:diasNoMes(m)}});
+  const entrada=P.entrada(m)+(op.repasse?P.repasse:0),limite=entrada-fixos-cartoes;return{ym:m,entrada,fixos,cartoes,total:fixos+cartoes+habito,aberta,limite,habito,sobra:limite-habito,dias:diasNoMes(m)}});
  const ant=[1,2,3].map(n=>somaMes(ym,-n)),cat={};R.filter(r=>!FORA.test(r.g)&&r.g!=='reembolso').forEach(r=>{const o=cat[r.categoria]??={nome:r.categoria==='Revisar'?'Sem classificação':r.categoria,v:0,media:0};if(r.mes===ym&&r.data<=hoje)o.v-=r.v;else if(ant.includes(r.mes))o.media-=r.v/3});
  const onde=Object.values(cat).filter(o=>o.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
- return{ym,agora:{livre,ate,dias:entre(hoje,ate),linhas},faturas,mes:{entrou,saiu,pendentes,pendente,resultado},previsto,diario,cartao,futuros,onde,repasse:P.repasse,habito:P.habito,ultimo:R.map(r=>r.data).filter(x=>x<=hoje).sort().pop()};
+ return{ym,agora:{livre,ate,dias:entre(hoje,ate),linhas},faturas,mes:{entrou,saiu,pendentes,pendente,resultado},previsto,diario,cartao,futuros,onde,repasse:P.repasse,habito:P.habito,folga:P.folga,ultimo:R.map(r=>r.data).filter(x=>x<=hoje).sort().pop()};
 }
 function simularCompra(r,d,v,n){
  const linhas=[];let fora=0;

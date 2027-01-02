@@ -30,7 +30,13 @@ const deb=v=>C.analisar(C.conciliar(base,[{...p,valor:v}]).dados,op).previsto;as
 as.equal(C.analisar(C.conciliar(base,[{...p,valor:900,meio:'itau'}]).dados,op).previsto.total,1930);
 // acompanhamento do limite: fixo não entra, média só de débito e Pix, cartão pelo ciclo aberto
 const q=C.analisar({...C.conciliar(base,[p]).dados,lanc:[...C.conciliar(base,[p]).dados.lanc,L('d','2026-12-05','Itaú conta','-300','Mercado','Variável'),L('c','2026-12-05','Itaú cartão','-500','Mercado','Variável')]},op);
-as.deepEqual(q.diario,{gasto:90,limite:800,media:100,dias:22});as.deepEqual(q.cartao,{gasto:300,limite:1000,fecha:'2027-02-01',dias:23});
+as.deepEqual(q.diario,{gasto:90,limite:800,media:100,dias:22});as.deepEqual(q.cartao,{gasto:300,limite:1000,fecha:'2027-02-01',dias:23,comprometido:0});
+// entrada extra da planilha (FGTS) soma no mês; repasse e total não
+const pj=[...base.proj.slice(0,3),base.proj[3],['ENTRADAS'],['Retirada PJ','5000','5000','5000'],['Saque-aniversário do FGTS','0','3000','0'],['Repasse do Marco','100','100','100'],['Total entradas','5100','8100','5100'],...base.proj.slice(4,-1)],z=C.analisar({...base,proj:pj},op);
+as.equal(z.futuros[0].entrada,8000);as.equal(z.futuros[1].entrada,5000);as.equal(z.previsto.entrada,5000);
+// comprometido no cartão: parcela seguinte e assinatura que ainda não caíram neste ciclo
+const y=x=>C.analisar({...base,lanc:[...base.lanc,L('s','2026-12-10','Itaú cartão','-50','Assinaturas','Assinaturas')],itau:[{date:'2026-12-20',description:'LOJA01/03',amount:100,type:'DEBIT'},{date:'2026-12-20',description:'FIM03/03',amount:70,type:'DEBIT'},...x]},op).cartao.comprometido;
+as.equal(y([]),150);as.equal(y([{date:'2027-01-09',description:'LOJA02/03',amount:100,type:'DEBIT'}]),50);
 // fatura C6 em aberto fica só no mês em que vence
 as.equal(C.analisar({...base,hoje:'2027-01-02'},op).futuros[0].cartoes,1000+150+10);
 console.log('ok');

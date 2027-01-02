@@ -31,7 +31,7 @@ function desenhar(){
  $('entrar').hidden=true;$('app').hidden=false;
  if(!bruto){$('livre').textContent='...';$('porDia').textContent='Buscando seus números.';return}
  const d=fila.reduce(aplicar,{...bruto});d.hoje=hojeISO();const ym=d.hoje.slice(0,7),disp=d.disp.filter(x=>x.ym===ym).map(x=>x.nome),k=conciliar(d,d.pend),op={dispensados:disp,repasse:!!pref.repasse,habito:pref.plano};
- const r=analisar(k.dados,op),folga=Math.max(pref.folga||Math.ceil(Math.max(r.diario.media,r.diario.limite*1.1)/50)*50,r.diario.limite);calc={r,d:k.dados};const g=r.agora;
+ const r=analisar(k.dados,op),folga=Math.max(pref.folga||r.folga||Math.ceil(Math.max(r.diario.media,r.diario.limite*1.1)/50)*50,r.diario.limite);calc={r,d:k.dados};const g=r.agora;
  faixa(!navigator.onLine?'Sem internet. Números de '+hora(bruto.quando)+'.':bruto.velho?'Bancos fora do ar. Saldos de '+hora(bruto.quando)+'.':fila.length?'Enviando alterações.':Date.now()-new Date(bruto.quando)>432e5?'Números de '+hora(bruto.quando)+'.':'');
  $('hero').className=g.livre>0?'ok':'';$('ate').textContent='Posso gastar até '+dm(g.ate);$('livre').textContent=R(Math.max(0,Math.floor(g.livre)));
  $('porDia').textContent=g.livre>0?R(Math.floor(g.livre/Math.max(1,g.dias)))+' por dia':'Faltam '+R(Math.ceil(-g.livre));
@@ -52,12 +52,12 @@ function previsto(r){
 // Acompanhamento: quanto já foi, quanto resta e quanto dá por dia. A marca azul é o plano; a barra inteira é o segundo limite.
 function limites(r,folga){
  const linha=(nome,x,teto)=>{
-  const d=el('div','lt'+(x.gasto>x.limite?' alto':'')),resta=x.limite-x.gasto,a=el('p'),i=el('i'),b=el('p'),fim=teto||x.limite;
+  const d=el('div','lt'+(x.gasto>x.limite?' alto':'')),resta=x.limite-x.gasto-(x.comprometido||0),a=el('p'),i=el('i'),b=el('p'),fim=teto||x.limite;
   a.append(el('b','',nome),el('span','n',R(x.gasto)+' de '+R(x.limite)));i.style.setProperty('--p',Math.min(100,x.gasto/Math.max(1,fim)*100)+'%');
   if(teto>x.limite){const u=el('u');u.style.setProperty('--a',x.limite/teto*100+'%');i.append(u)}
   if(resta>=0)b.append(el('span','','Restam '+R(Math.floor(resta))),el('b','n',R(Math.floor(resta/Math.max(1,x.dias)))+' por dia'));
   else b.append(el('span','neg','Passou '+R(-resta)),el('b','n'+(teto&&x.gasto>teto?' neg':''),!teto?'':x.gasto>teto?'Acima do segundo limite':'Restam '+R(Math.floor(teto-x.gasto))+' até '+R(teto)));
-  d.append(a,i,b);return d};
+  d.append(a,i,b);if(x.comprometido>=1)d.append(el('p','soft','Já separados '+R(x.comprometido)+' de parcelas e assinaturas.'));return d};
  $('limL').replaceChildren(linha('Débito e Pix',r.diario,folga),...(r.cartao.limite?[linha('Cartão Itaú, até '+dm(r.cartao.fecha),r.cartao)]:[]));
  if(!$('fLim').contains(document.activeElement)){$('lPlano').value=Math.round(r.diario.limite);$('lFolga').value=Math.round(folga)}
  $('limD').textContent='Planilha: '+R(r.habito)+'. Sua média de 3 meses em débito e Pix: '+R(r.diario.media)+'.'}
