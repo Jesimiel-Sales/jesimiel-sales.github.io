@@ -39,6 +39,16 @@ function conciliar(d,pend){
  }
  return{dados:{...d,lanc,contas,itau},espera,casados,perdidos};
 }
+// Compras divididas: metade de cada uma, menos o que a outra pessoa já devolveu. O pagamento quita primeiro a mais antiga.
+function divisao(d,casa){
+ const q=d.divide;if(!q)return null;
+ const c=Object.fromEntries(d.lanc[0].map((x,i)=>[x,i])),marca=new Set(d.div||[]),cent=v=>Math.round(v*50)/100,vale=x=>x>=q.desde&&x<=d.hoje,rep=normaliza(q.repasse);
+ for(const{p,id}of casa.casados)if(p.dividir)marca.add(id);
+ const L=d.lanc.slice(1).map(r=>({id:r[c.id],data:r[c.data],nome:r[c.descricao],cat:r[c.categoria],v:num(r[c.valor])})).filter(r=>vale(r.data));
+ const itens=[...L.filter(r=>r.v<0&&marca.has(r.id)).map(r=>({...r,parte:cent(-r.v)})),...casa.espera.filter(p=>p.dividir&&vale(p.data)).map(p=>({id:'app:'+p.id,data:p.data,nome:p.descricao,cat:p.categoria,parte:cent(p.valor/Math.max(1,p.parcelas||1))}))].sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);
+ const recebido=L.filter(r=>r.v>0&&normaliza(r.cat)===rep).reduce((s,r)=>s+r.v,0);let pago=recebido;const abertos=[];
+ for(const x of itens){const u=Math.min(pago,x.parte);pago-=u;const falta=Math.round((x.parte-u)*100)/100;if(falta>0)abertos.push({...x,falta})}
+ return{marca,abertos,recebido,total:Math.round(abertos.reduce((s,x)=>s+x.falta,0)*100)/100}}
 function analisar(d,op){
  const hoje=d.hoje,ym=hoje.slice(0,7),cab=d.lanc[0],R=d.lanc.slice(1).map(r=>Object.fromEntries(cab.map((c,i)=>[c,r[i]??'']))).map(r=>({...r,v:num(r.valor),g:normaliza(r.grupo),c:normaliza(r.categoria),mes:r.data.slice(0,7)}));
  const P=lerProjecao(d.proj),doMes=R.filter(r=>r.mes===ym&&r.data<=hoje),colFixo=P.meses[ym]?ym:Object.keys(P.meses).sort()[0],habito=op.habito??P.habito;
@@ -93,4 +103,4 @@ function simularCompra(r,d,v,n){
   for(let i=0;i<n;i++){const m=somaMes(p0,i),f=r.futuros.find(x=>x.ym===m);if(f)linhas.push({ym:m,nome:nomeMes(m),antes:f.sobra,depois:f.sobra-v/n});else fora++}}
  return{cabe:linhas.length>0&&linhas.every(l=>l.depois>=0),jaVermelho:linhas.some(l=>l.antes<0),linhas,fora};
 }
-if(typeof module!=='undefined')module.exports={conciliar,analisar,simularCompra,faturaItau,num,somaMes,lerProjecao,entre,normaliza};
+if(typeof module!=='undefined')module.exports={conciliar,divisao,analisar,simularCompra,faturaItau,num,somaMes,lerProjecao,entre,normaliza};

@@ -21,10 +21,11 @@ switch(q.acao){
  case'sair':return guarda({ok:true},[chaveTok,'']);
  case'lancar':{const g=q.gasto||{};
   if(!ID.test(g.id)||!/^\d{4}-\d\d-\d\d$/.test(g.data)||!(g.valor>0&&g.valor<1e6)||!['conta','itau','c6'].includes(g.meio)||!(Number.isInteger(g.parcelas)&&g.parcelas>=1&&g.parcelas<=12)||!S(g.categoria,80)||!S(g.grupo,40))return nao(400,'Lançamento inválido.');
-  const{id,data,valor,meio,parcelas,categoria,grupo}=g;return guarda({ok:true},['pend:'+id,JSON.stringify({id,data,valor,meio,parcelas,categoria,grupo,descricao:String(g.descricao||'').slice(0,60)})])}
+  const{id,data,valor,meio,parcelas,categoria,grupo}=g;return guarda({ok:true},['pend:'+id,JSON.stringify({id,data,valor,meio,parcelas,categoria,grupo,descricao:String(g.descricao||'').slice(0,60),dividir:g.dividir===true})])}
  case'apagar':return ID.test(q.id)?guarda({ok:true},['pend:'+q.id,'']):nao(400,'Lançamento inválido.');
  case'dispensar':return/^\d{4}-\d\d$/.test(q.ym)&&S(q.nome,80)?guarda({ok:true},['disp:'+q.ym+':'+q.nome,q.volta?'':'1']):nao(400,'Fixo inválido.');
  case'categoria':return S(q.id,400)&&!q.id.startsWith('app:')&&S(q.categoria,80)&&S(q.grupo,40)?fim('categoria',{ok:true},{linha:{id:q.id,categoria:q.categoria,grupo:q.grupo}}):nao(400,'Categoria inválida.');
+ case'dividir':return S(q.id,400)&&!q.id.startsWith('app:')&&typeof q.sim==='boolean'?guarda({ok:true},['div:'+q.id,q.sim?'1':'']):nao(400,'Compra inválida.');
  case'chave':{const v=E.vapid;return v?fim('responder',{chave:chavePublica(v)}):guarda({chave:chavePublica(sorte)},['vapid',sorte])}
  case'avisar':{const m=/^https:\/\/([a-z0-9.-]+)\/\S+$/i.exec(q.endereco||'');if(!m||q.endereco.length>1000||!/^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/i.test(m[1]))return nao(400,'Endereço de aviso inválido.');return guarda({ok:true},['push:'+hash(q.endereco),q.desligar?'':q.endereco])}
 }

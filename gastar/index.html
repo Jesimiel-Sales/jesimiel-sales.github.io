@@ -13,6 +13,7 @@
  <header id="hero"><h1 id="ate">Posso gastar</h1><div class="big n" id="livre">...</div><p id="porDia"></p><details><summary>Ver a conta</summary><dl id="conta"></dl></details></header>
  <div id="prev" class="cx" hidden><div><h2 id="prevT"></h2><div class="big n" id="prevV"></div></div><div id="prevB" aria-hidden="true"></div><div id="prevL"></div><p id="prevS"></p></div>
  <div id="lim" class="cx"><h2>Limite do dia a dia</h2><div id="limL"></div></div>
+ <div id="div" class="cx" hidden><div><h2 id="divT"></h2><div class="big n" id="divV"></div></div><button type="button" id="divB">Ver e pedir</button></div>
  <form id="fSim" class="cx"><h2>Cabe?</h2><div class="dois"><label>Valor<input id="v" inputmode="decimal" placeholder="350" autocomplete="off"></label><label>Como paga<select id="c"><option value="0">Débito ou Pix</option><option value="1">Cartão, à vista</option><option value="2">Cartão em 2x</option><option value="3">Cartão em 3x</option><option value="6">Cartão em 6x</option><option value="10">Cartão em 10x</option></select></label></div><div id="ver" aria-live="polite"></div></form>
 </section>
 <section id="meses" hidden><h2>Próximos meses</h2><div id="graf"></div><ul class="leg"><li class="s1">Fixos</li><li class="s2">Cartões</li><li class="s3">Dia a dia</li><li class="s4">Falta</li></ul>
@@ -24,9 +25,9 @@
  <label id="lpc" hidden>Parcelas<select id="lp"></select></label>
  <fieldset><legend>Categoria</legend><div class="chips" id="cats"></div></fieldset>
  <label id="lnc" hidden>Nome da nova categoria<input id="ln" maxlength="40" autocomplete="off"></label>
- <div class="dois"><label>O que foi<input id="ld" maxlength="60" placeholder="Opcional" autocomplete="off"></label><label>Data<input id="ldt" type="date" required></label></div><button>Lançar</button></form>
+ <div class="dois"><label>O que foi<input id="ld" maxlength="60" placeholder="Opcional" autocomplete="off"></label><label>Data<input id="ldt" type="date" required></label></div><label class="op" id="ldvL" hidden><input type="checkbox" id="ldv"><span id="ldvT"></span></label><button>Lançar</button></form>
  <div id="listas"></div>
- <h2>Compras e categorias</h2><label>Mostrar<select id="filtro"></select></label><div id="compras"></div><button type="button" id="mais" class="q" hidden>Mostrar mais</button></section>
+ <h2>Compras e categorias</h2><label>Mostrar<select id="filtro"></select></label><p id="divD" class="soft" hidden></p><div id="compras"></div><button type="button" id="mais" class="q" hidden>Mostrar mais</button></section>
 <section id="ajustes" hidden><h2>Limite do dia a dia</h2><form id="fLim" class="cx"><div class="dois"><label>Plano por mês<input id="lPlano" inputmode="decimal" autocomplete="off" required></label><label>Se precisar passar<input id="lFolga" inputmode="decimal" autocomplete="off" required></label></div><p id="limD" class="soft"></p><button>Salvar limites</button><p id="limMsg" role="status"></p></form>
  <h2>Avisos no celular</h2><p class="soft">Todo dia às 7h40, só se houver motivo: valor livre caiu, fatura vence em até 3 dias ou assinatura nova.</p><button id="ligar">Ligar avisos</button><p id="avMsg" role="status"></p><ul id="avL"></ul>
  <h2>Dados</h2><p id="lido" class="soft"></p><button id="atual">Atualizar agora</button><button id="sair" class="q">Sair deste aparelho</button></section>

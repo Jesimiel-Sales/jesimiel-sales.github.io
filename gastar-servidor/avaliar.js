@@ -1,6 +1,7 @@
 const E={};for(const r of $('Ler estado').all())if(r.json.chave)E[r.json.chave]=r.json.valor;
 const J=k=>{try{return JSON.parse(E[k]||'null')}catch{return null}},d=$input.first().json;d.hoje=$now.toFormat('yyyy-MM-dd');
 const casa=conciliar({...d,contas:d.contas||[],itau:d.itau||[]},d.pend),linhas=[],grava=casa.casados.map(({p})=>({chave:'pend:'+p.id,valor:''}));
+for(const{p,id}of casa.casados)if(p.dividir)grava.push({chave:'div:'+id,valor:'1'});
 for(const{p,id,categoria}of casa.casados)if(categoria!==p.categoria)linhas.push({id,categoria:p.categoria,grupo:p.grupo});
 const mem=J('memoria')||{fat:[],ass:[]},avisos=[],rs=n=>'R$ '+Math.round(n).toLocaleString('pt-BR');
 if(d.contas){

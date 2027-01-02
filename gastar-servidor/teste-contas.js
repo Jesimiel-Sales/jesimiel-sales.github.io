@@ -39,4 +39,9 @@ const y=x=>C.analisar({...base,lanc:[...base.lanc,L('s','2026-12-10','Itaú cart
 as.equal(y([]),150);as.equal(y([{date:'2027-01-09',description:'LOJA02/03',amount:100,type:'DEBIT'}]),50);
 // fatura C6 em aberto fica só no mês em que vence
 as.equal(C.analisar({...base,hoje:'2027-01-02'},op).futuros[0].cartoes,1000+150+10);
+// dividir: metade das marcadas, pagamento quita a mais antiga, marca do lançamento segue para a linha do banco
+{const d={hoje:'2027-01-10',contas:[],itau:[],divide:{nome:'Fulano',desde:'2026-12-01',repasse:'Repasse Fulano',emprestimo:'E'},div:['velha','a','b'],lanc:[cab,L('velha','2026-11-30','Itaú conta','-500','Mercado','Variável'),L('a','2026-12-18','Itaú cartão','-798,95','Viagem','Variável'),L('b','2026-12-20','Itaú conta','-60','Delivery','Variável'),L('so eu','2026-12-21','Itaú conta','-40','Delivery','Variável'),L('pix','2026-12-28','C6 conta','400','Repasse Fulano','Reembolso'),L('banco','2027-01-09','Itaú conta','-90','Revisar','Revisar')]};
+const p={id:'p',data:'2027-01-09',valor:90,meio:'conta',parcelas:1,categoria:'Mercado',grupo:'Variável',descricao:'',dividir:true},f=pend=>C.divisao(d,C.conciliar(d,pend));
+let r=f([]);as.equal(r.total,29.48);as.deepEqual(r.abertos.map(x=>[x.id,x.falta]),[['b',29.48]]);as.equal(r.recebido,400);
+r=f([p]);as.equal(r.total,74.48);as(r.marca.has('banco'));as.equal(f([{...p,dividir:false}]).total,29.48);as.equal(f([{...p,valor:91}]).total,74.98);as.equal(C.divisao({...d,divide:null},{}),null)}
 console.log('ok');
