@@ -13,7 +13,7 @@ function aplicar(d,o){
  if(o.acao==='dispensar')d.disp=o.volta?d.disp.filter(x=>x.ym!==o.ym||x.nome!==o.nome):[...d.disp,{ym:o.ym,nome:o.nome}];
  if(o.acao==='categoria'){const c=d.lanc[0];d.lanc=d.lanc.map(r=>r[c.indexOf('id')]===o.id?r.map((x,i)=>c[i]==='categoria'?o.categoria:c[i]==='grupo'?o.grupo:x):r)}
  return d}
-async function mudar(o){fila.push(o);desenhar();await gravar('fila',fila);enviar()}
+async function mudar(...o){fila.push(...o);desenhar();await gravar('fila',fila);enviar()}
 async function enviar(){
  if(ocupado||!navigator.onLine)return;ocupado=true;let erro='';
  while(fila.length){try{await chamar(fila[0].acao,fila[0])}catch(e){if(e.status===401){ocupado=false;return login('Sua sessão terminou. Entre de novo: o que você lançou está guardado.')}if(e.rede)break;erro='Uma alteração foi recusada: '+(e.texto||'erro '+e.status)+'.';fila.shift();await gravar('fila',fila);continue}
@@ -39,7 +39,7 @@ function desenhar(){
  previsto(r);limites(r,folga);meses(cenario==='folga'?analisar(k.dados,{...op,habito:folga}):r,r.diario.limite,folga);simular();
  const m=r.mes;$('ondeT').textContent='Comprado em '+nomeMes(ym).toLowerCase();$('mes').replaceChildren(li('Até hoje, com cartão',R(m.saiu)));
  const mx=Math.max(...r.onde.map(o=>Math.max(o.v,o.media)),1);
- $('onde').replaceChildren(...(r.onde.length?[el('p','soft','Traço: média de 3 meses. Vermelho: acima dela.')]:[]),...r.onde.map(o=>{const b=el('div','b'+(o.v>o.media*1.1?' alto':'')),i=el('i');b.append(el('span','',apelido(o.nome)),el('b','n',R(o.v)));i.style.setProperty('--p',o.v/mx*100+'%');i.style.setProperty('--a',Math.min(99,o.media/mx*100)+'%');i.setAttribute('role','img');i.setAttribute('aria-label','Média '+R(o.media));b.append(i);return b}));
+ $('onde').replaceChildren(...(r.onde.length?[el('p','soft','Traço: média de 3 meses. Vermelho: acima dela.')]:[]),...r.onde.map(o=>{const b=el('button','b'+(o.v>o.media*1.1?' alto':'')),i=el('i');b.type='button';b.onclick=()=>{filtro=o.nome==='Sem classificação'?'Revisar':o.nome;quantas=15;location.hash='lancar';desenhar();$('filtro').scrollIntoView()};b.append(el('span','',apelido(o.nome)),el('b','n',R(o.v)));i.style.setProperty('--p',o.v/mx*100+'%');i.style.setProperty('--a',Math.min(99,o.media/mx*100)+'%');i.setAttribute('role','img');i.setAttribute('aria-label','Média '+R(o.media));b.append(i);return b}));
  listas(d,k,r,disp);$('lido').textContent='Saldos lidos em '+hora(bruto.quando)+'. Último lançamento do banco: '+dm(r.ultimo)+'. A conta PJ não entra.'}
 function previsto(r){
  const p=r.previsto;$('prev').hidden=!p;if(!p)return;
@@ -82,21 +82,34 @@ function simular(){
  const s=simularCompra(calc.r,calc.d,v,+$('c').value);
  o.replaceChildren(el('div','big '+(s.cabe?'pos':'neg'),!s.linhas.length?'Sem projeção':s.cabe?'Cabe':'Não cabe'),...s.linhas.map(l=>li(l.nome,R(l.antes)+' → '+R(l.depois),l.depois<0?'neg':'pos')),...(s.fora?[el('p','soft',s.fora+(s.fora===1?' parcela':' parcelas')+' além da projeção.')]:[]))}
 function categorias(d){const c=d.lanc[0],a=c.indexOf('categoria'),g=c.indexOf('grupo'),n={};d.lanc.slice(1).forEach(r=>{const k=r[a];if(k&&!FORA.test(normaliza(r[g]))&&!/^(revisar|ajuste|reembolso)$/.test(normaliza(r[g])))(n[k]??={categoria:k,grupo:r[g],n:0}).n++});return Object.values(n).sort((x,y)=>y.n-x.n)}
-let assinatura='';
+let assinatura='',filtro='',quantas=15;
+// Nome da loja sem data, parcela e meio de pagamento. Marketplace vende de tudo: lá cada compra é uma.
+function loja(s){s=String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/^(COMPRA DEBITO|PAGAMENTO DE|PAY -?|PIX (QRS|ENVIADO|TRANSF|CARTAO))\s*/,'').replace(/\s*\d{2}\/\s?\d{2}$/,'').replace(/[^A-Z]/g,'').slice(0,14);return s.length<4||/AMAZON|MERCADO|MELI|PAGAR|MARKETP|PAGALEVE|MAGALU|SHOPEE|QRCODE/.test(s)?'':s}
+// Nome novo vira categoria na hora. Se já existe igual, usa a que existe.
+function nomeCategoria(t,cs){t=t.trim().replace(/\s+/g,' ');if(!t)return null;const k=normaliza(t),j=cs.find(c=>normaliza(c.categoria)===k||normaliza(apelido(c.categoria))===k);return j||{categoria:t[0].toUpperCase()+t.slice(1),grupo:'Variável'}}
+const ENTRADAS=[{categoria:'Repasse Marco (delivery)',grupo:'Reembolso'},{categoria:'Empréstimo do Marco',grupo:'Empréstimo'},{categoria:'Entradas a identificar',grupo:'Terceiros'}];
 function listas(d,k,r,disp){
  const cs=categorias(d),sg=cs.map(c=>c.categoria).join('|');
- if(sg!==assinatura){assinatura=sg;$('cats').replaceChildren(...cs.slice(0,14).map((c,i)=>{const l=el('label'),x=el('input');x.type='radio';x.name='cat';x.value=JSON.stringify([c.categoria,c.grupo]);x.required=true;l.append(x,el('span','',apelido(c.categoria)));return l}))}
+ if(sg!==assinatura){assinatura=sg;$('cats').replaceChildren(...cs.slice(0,24).map((c,i)=>{const l=el('label'),x=el('input');x.type='radio';x.name='cat';x.value=JSON.stringify([c.categoria,c.grupo]);x.required=true;l.append(x,el('span','',apelido(c.categoria)));return l}),(()=>{const l=el('label'),x=el('input');x.type='radio';x.name='cat';x.value='nova';l.append(x,el('span','','+ Nova'));return l})())}
  const ym=r.ym,L=$('listas'),bloco=(t,f)=>f.length?[(()=>{const x=el('div');x.append(el('h2','',t),...f);return x})()]:[];
  const linha=(a,s,b)=>{const x=el('div','li'),t=el('span','',a);t.append(el('small','',s));x.append(t,b);return x},bt=(t,f)=>{const b=el('button','q',t);b.type='button';b.onclick=f;return b};
  const pend=p=>linha((p.descricao||apelido(p.categoria))+', '+R(p.valor,1),dm(p.data)+(p.parcelas>1?', '+p.parcelas+'x':''),bt('Apagar',()=>mudar({acao:'apagar',id:p.id})));
- const c=d.lanc[0],i=x=>c.indexOf(x),G=x=>normaliza(x[i('grupo')]),rec=d.lanc.slice(1).filter(x=>num(x[i('valor')])<0&&x[i('data')]<=d.hoje&&G(x)!=='transferencia').sort((a,b)=>a[i('data')]<b[i('data')]?1:-1);
- const tx=x=>{const b=el('button','li'),t=el('span','',x[i('descricao')]);b.type='button';t.append(el('small','',dm(x[i('data')])+', '+apelido(x[i('categoria')])));b.append(t,el('span','n',R(-num(x[i('valor')]),1)));
-  b.onclick=()=>abrir(R(-num(x[i('valor')]),1),x[i('descricao')]+', '+dm(x[i('data')]),cs.map(q=>{const z=el('button','',apelido(q.categoria));z.type='button';z.onclick=()=>{$('dlg').close();mudar({acao:'categoria',id:x[i('id')],categoria:q.categoria,grupo:q.grupo})};return z}));return b};
+ const c=d.lanc[0],i=x=>c.indexOf(x),G=x=>normaliza(x[i('grupo')]),rec=d.lanc.slice(1).filter(x=>num(x[i('valor')])<0&&x[i('data')]<=d.hoje&&!/^(transferencia|movimentacao)$/.test(G(x))||num(x[i('valor')])>0&&x[i('data')]<=d.hoje&&/^(reembolso|terceiros)$/.test(G(x))||/^emprestimo do marco$/.test(normaliza(x[i('categoria')]))).sort((a,b)=>a[i('data')]<b[i('data')]?1:-1);
+ const tx=x=>{const b=el('button','li'),t=el('span','',x[i('descricao')]),v=-num(x[i('valor')]);b.type='button';t.append(el('small','',dm(x[i('data')])+', '+(G(x)==='revisar'?'Sem classificação':apelido(x[i('categoria')]))));b.append(t,el('span','n'+(v<0?' pos':''),(v<0?'+':'')+R(Math.abs(v),1)));
+  b.onclick=()=>{const l=v>0?loja(x[i('descricao')]):'',irmas=l?rec.filter(y=>y!==x&&num(y[i('valor')])<0&&loja(y[i('descricao')])===l):[];
+   const usar=q=>{$('dlg').close();mudar(...[x,...($('dTc').checked?irmas:[])].filter(y=>y[i('categoria')]!==q.categoria||y[i('grupo')]!==q.grupo).map(y=>({acao:'categoria',id:y[i('id')],categoria:q.categoria,grupo:q.grupo})))};
+   const op=v<0?ENTRADAS:[...cs,...(/marco/i.test(x[i('descricao')])?[ENTRADAS[1]]:[])];
+   $('dTo').hidden=!irmas.length;$('dTc').checked=false;$('dTt').textContent='Mudar também '+(irmas.length===1?'a outra compra':'as outras '+irmas.length+' compras')+' desta loja';$('dNi').value='';$('dNm').textContent='';
+   $('dNb').onclick=()=>{const q=nomeCategoria($('dNi').value,cs);if(!q){$('dNm').textContent='Escreva o nome da categoria.';$('dNi').focus();return}usar(q)};
+   abrir(R(Math.abs(v),1),x[i('descricao')]+', '+dm(x[i('data')]),op.filter((q,n)=>op.findIndex(z=>z.categoria===q.categoria)===n).map(q=>{const z=el('button',q.categoria===x[i('categoria')]?'atual':'',apelido(q.categoria));z.type='button';z.onclick=()=>usar(q);return z}));$('dN').hidden=v<0};return b};
+ const rev=rec.filter(x=>G(x)==='revisar'),nomes=[...new Set(rec.map(x=>x[i('categoria')]))].filter(n=>n!=='Revisar').sort((a,b)=>apelido(a).localeCompare(apelido(b),'pt-BR'));
+ if(filtro&&filtro!=='Revisar'&&!nomes.includes(filtro)||filtro==='Revisar'&&!rev.length)filtro='';
+ $('filtro').replaceChildren(...[['','Todas'],...(rev.length?[['Revisar','Sem classificação ('+rev.length+')']]:[]),...nomes.map(n=>[n,apelido(n)])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o}));$('filtro').value=filtro;
+ const ver=filtro?rec.filter(x=>x[i('categoria')]===filtro):rec;$('compras').replaceChildren(...ver.slice(0,quantas).map(tx));$('mais').hidden=ver.length<=quantas;
  L.replaceChildren(...bloco('Não apareceram no banco',k.perdidos.map(pend)),...bloco('Esperando o banco',k.espera.map(pend)),
   ...bloco('Fixos a pagar',r.mes.pendentes.map(p=>linha(p.nome,R(p.valor),bt('Já paguei',()=>mudar({acao:'dispensar',ym,nome:p.nome}))))),
-  ...bloco('Marcados como pagos',disp.map(n=>linha(n,'',bt('Desfazer',()=>mudar({acao:'dispensar',ym,nome:n,volta:true}))))),
-  ...bloco('Sem classificação',rec.filter(x=>G(x)==='revisar'&&x[i('data')]>=somaMes(ym,-1)).slice(0,15).map(tx)),...bloco('Últimos do banco',rec.filter(x=>G(x)!=='revisar').slice(0,15).map(tx)))}
-function abrir(t,s,f){$('dT').textContent=t;$('dS').textContent=s;$('dS').hidden=!s;$('dC').replaceChildren(...f);$('dlg').showModal()}
+  ...bloco('Marcados como pagos',disp.map(n=>linha(n,'',bt('Desfazer',()=>mudar({acao:'dispensar',ym,nome:n,volta:true}))))))}
+function abrir(t,s,f){$('dT').textContent=t;$('dS').textContent=s;$('dS').hidden=!s;$('dC').replaceChildren(...f);$('dN').hidden=true;$('dlg').showModal()}
 function login(t){$('app').hidden=true;$('entrar').hidden=false;$('eMsg').textContent=t||''}
 function aba(){const a=['hoje','meses','lancar','ajustes'],h=a.includes(location.hash.slice(1))?location.hash.slice(1):'hoje';a.forEach(x=>$(x).hidden=x!==h);document.querySelectorAll('nav a').forEach(x=>x.hash==='#'+h?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));scrollTo(0,0);if(h==='ajustes')mostrarAvisos()}
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
@@ -122,8 +135,12 @@ $('rep').onchange=()=>{pref.repasse=$('rep').checked;gravar('pref',pref);desenha
 for(let i=1;i<=12;i++){const o=el('option','',i===1?'À vista':i+'x');o.value=i;$('lp').append(o)}
 $('meio').onchange=()=>{const c=document.querySelector('[name=meio]:checked').value;$('lpc').hidden=c==='conta'};
 $('fL').onsubmit=e=>{e.preventDefault();const v=valor($('lv').value),c=document.querySelector('[name=cat]:checked'),meio=document.querySelector('[name=meio]:checked').value;if(!v){$('lv').focus();return}
- const[categoria,grupo]=JSON.parse(c.value);mudar({acao:'lancar',gasto:{id:crypto.randomUUID(),data:$('ldt').value,descricao:$('ld').value.trim(),valor:v,meio,parcelas:meio==='conta'?1:+$('lp').value,categoria,grupo}});
- $('fL').reset();$('lpc').hidden=true;$('ldt').value=hojeISO();location.hash='hoje'};
+ const q=c.value==='nova'?nomeCategoria($('ln').value,categorias(calc?.d||bruto)):null;if(c.value==='nova'&&!q){$('ln').focus();return}
+ const[categoria,grupo]=q?[q.categoria,q.grupo]:JSON.parse(c.value);mudar({acao:'lancar',gasto:{id:crypto.randomUUID(),data:$('ldt').value,descricao:$('ld').value.trim(),valor:v,meio,parcelas:meio==='conta'?1:+$('lp').value,categoria,grupo}});
+ $('fL').reset();$('lnc').hidden=true;$('lpc').hidden=true;$('ldt').value=hojeISO();location.hash='hoje'};
+$('cats').onchange=()=>{const n=document.querySelector('[name=cat]:checked')?.value==='nova';$('lnc').hidden=!n;if(n)$('ln').focus()};
+$('filtro').onchange=()=>{filtro=$('filtro').value;quantas=15;desenhar()};$('mais').onclick=()=>{quantas+=30;desenhar()};
+$('dNi').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('dNb').click()}};
 $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 addEventListener('hashchange',aba);addEventListener('online',carregar);addEventListener('offline',()=>desenhar());
 // Voltou para a tela: redesenha (o dia pode ter virado) e busca se passou de 10 minutos. Aberto direto, confere de hora em hora.

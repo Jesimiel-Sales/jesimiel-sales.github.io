@@ -23,12 +23,15 @@
  <fieldset><legend>Pagou com</legend><div class="chips" id="meio"><label><input type="radio" name="meio" value="conta" checked><span>Débito ou Pix</span></label><label><input type="radio" name="meio" value="itau"><span>Cartão Itaú</span></label><label><input type="radio" name="meio" value="c6"><span>Cartão C6</span></label></div></fieldset>
  <label id="lpc" hidden>Parcelas<select id="lp"></select></label>
  <fieldset><legend>Categoria</legend><div class="chips" id="cats"></div></fieldset>
+ <label id="lnc" hidden>Nome da nova categoria<input id="ln" maxlength="40" autocomplete="off"></label>
  <div class="dois"><label>O que foi<input id="ld" maxlength="60" placeholder="Opcional" autocomplete="off"></label><label>Data<input id="ldt" type="date" required></label></div><button>Lançar</button></form>
- <div id="listas"></div></section>
+ <div id="listas"></div>
+ <h2>Compras e categorias</h2><label>Mostrar<select id="filtro"></select></label><div id="compras"></div><button type="button" id="mais" class="q" hidden>Mostrar mais</button></section>
 <section id="ajustes" hidden><h2>Limite do dia a dia</h2><form id="fLim" class="cx"><div class="dois"><label>Plano por mês<input id="lPlano" inputmode="decimal" autocomplete="off" required></label><label>Se precisar passar<input id="lFolga" inputmode="decimal" autocomplete="off" required></label></div><p id="limD" class="soft"></p><button>Salvar limites</button><p id="limMsg" role="status"></p></form>
  <h2>Avisos no celular</h2><p class="soft">Todo dia às 7h40, só se houver motivo: valor livre caiu, fatura vence em até 3 dias ou assinatura nova.</p><button id="ligar">Ligar avisos</button><p id="avMsg" role="status"></p><ul id="avL"></ul>
  <h2>Dados</h2><p id="lido" class="soft"></p><button id="atual">Atualizar agora</button><button id="sair" class="q">Sair deste aparelho</button></section>
 </main>
 <nav aria-label="Seções"><a href="#hoje">Hoje</a><a href="#meses">Meses</a><a href="#lancar">Lançar</a><a href="#ajustes">Ajustes</a></nav></div>
-<dialog id="dlg"><form method="dialog"><h2 id="dT"></h2><p id="dS" class="soft"></p><div class="chips" id="dC"></div><button value="" class="q">Fechar</button></form></dialog>
+<dialog id="dlg"><form method="dialog"><h2 id="dT"></h2><p id="dS" class="soft"></p><div id="dN" class="cx" hidden><label class="op" id="dTo"><input type="checkbox" id="dTc"><span id="dTt"></span></label><div class="nova"><label>Nova categoria<input id="dNi" maxlength="40" autocomplete="off"></label><button type="button" id="dNb">Usar</button></div><p id="dNm" role="status"></p></div>
+ <div class="chips" id="dC"></div><button value="" class="q">Fechar</button></form></dialog>
 <script src="comum.js"></script><script src="calc.js"></script><script src="app.js"></script></body></html>

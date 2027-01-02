@@ -83,7 +83,7 @@ function analisar(d,op){
   const cC6=Math.max(P.val(/^fatura c6/,m),i===0&&m===somaMes(ym,1)&&c6?c6.balance-(c6Pago?0:c6Mes):0),cartoes=itau+cC6+P.noCartao.reduce((s,f)=>s+num(f[P.meses[m]]),0),fixos=P.fixos.reduce((s,f)=>s+num(f[P.meses[m]]),0);
   const entrada=P.entrada(m)+(op.repasse?P.repasse:0),limite=entrada-fixos-cartoes;return{ym:m,entrada,fixos,cartoes,total:fixos+cartoes+habito,aberta,limite,habito,sobra:limite-habito,dias:diasNoMes(m)}});
  const ant=[1,2,3].map(n=>somaMes(ym,-n)),cat={};R.filter(r=>!FORA.test(r.g)&&r.g!=='reembolso').forEach(r=>{const o=cat[r.categoria]??={nome:r.categoria==='Revisar'?'Sem classificação':r.categoria,v:0,media:0};if(r.mes===ym&&r.data<=hoje)o.v-=r.v;else if(ant.includes(r.mes))o.media-=r.v/3});
- const onde=Object.values(cat).filter(o=>o.v>0).sort((a,b)=>b.v-a.v).slice(0,6);
+ const onde=Object.values(cat).filter(o=>o.v>0).sort((a,b)=>b.v-a.v).slice(0,10);
  return{ym,agora:{livre,ate,dias:entre(hoje,ate),linhas},faturas,mes:{entrou,saiu,pendentes,pendente,resultado},previsto,diario,cartao,futuros,onde,repasse:P.repasse,habito:P.habito,folga:P.folga,ultimo:R.map(r=>r.data).filter(x=>x<=hoje).sort().pop()};
 }
 function simularCompra(r,d,v,n){
